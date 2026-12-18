@@ -199,6 +199,7 @@ table.sgt{border-collapse:separate;border-spacing:3px;font-size:12px;width:auto}
 .sc{display:block;width:100%;height:30px;line-height:30px;border:0;border-radius:8px;font:inherit;font-size:12px;font-weight:700;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
 button.sc{cursor:pointer}button.sc:hover{outline:2px solid var(--blue);outline-offset:1px}
 .sc.on{outline:2px solid var(--navy);outline-offset:1px}
+.sc.oth{opacity:.75;font-size:10px;font-weight:600;box-shadow:inset 0 0 0 1.5px rgba(0,36,106,.25)}
 .sm{background:#E8EEFF;color:#0038D6}.sa{background:#FFF0CC;color:#7A4A00}.sn{background:#00246A;color:#fff}.so{background:#EEF1F6;color:#5F656B}.sl{background:#E3F5EA;color:#11602F}.sx{background:#F3E8FF;color:#5B21B6}.se{background:transparent;color:#C3CAD5}
 .chip{display:block;margin:2px 0;padding:3px 4px;border-radius:8px;font-size:10px;font-weight:700;white-space:normal;line-height:1.25}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12px}
@@ -456,6 +457,9 @@ function schedGrid(admin){
     // rows: regular staff of this section; all extra days are in the "Extra" row below
     const ids=[...new Set(es.filter(e=>e.dept==dp&&!e.is_extra&&e.person_id).map(e=>e.person_id))].sort((a,b)=>pName(a).localeCompare(pName(b)));
     const cell=(pid,x)=>{const e=es.find(z=>z.dept==dp&&!z.is_extra&&z.person_id==pid&&z.day==x),v=e?e.value:"",on=sedit&&!sedit.extra&&sedit.dept==dp&&sedit.pid==pid&&sedit.day==x;
+      // that day the person works in another section (e.g. Clirim in Mirëmbajtje): show it here too
+      const o=!e&&es.find(z=>z.dept!=dp&&!z.is_extra&&z.person_id==pid&&z.day==x);
+      if(o){const ab=o.dept.slice(0,3)+". ",t=pName(pid)+" · "+fmt(x)+" · "+o.dept+" "+o.value;return '<td>'+(admin?'<button type="button" class="sc oth '+sCls(o.value)+'" title="'+esc(t)+'" onclick="sOpen(\''+esc(o.dept)+'\',\''+pid+'\',\''+x+'\')">'+esc(ab+sTxt(o.value))+'</button>':'<span class="sc oth '+sCls(o.value)+'" title="'+esc(t)+'">'+esc(ab+sTxt(o.value))+'</span>')+'</td>'}
       return '<td>'+(admin?'<button type="button" class="sc '+sCls(v)+(on?" on":"")+'" title="'+esc(pName(pid)+" · "+fmt(x))+'" onclick="sOpen(\''+esc(dp)+'\',\''+pid+'\',\''+x+'\')">'+(v?esc(sTxt(v)):"·")+'</button>':'<span class="sc '+sCls(v)+'" title="'+esc(v)+'">'+(v?esc(sTxt(v)):"·")+'</span>')+'</td>'};
     let rows=ids.map(pid=>'<tr'+(pid==myP?' class="mine"':'')+'><td class="nm">'+esc(pName(pid))+(pid==myP?' <span class="badge t">Ju</span>':'')+'</td>'+days.map(x=>cell(pid,x)).join("")+'</tr>').join("");
     const ex=es.filter(e=>e.dept==dp&&e.is_extra),chip=e=>{const t=esc((e.person_id?pName(e.person_id).split(" ")[0]:e.person_label)+" "+e.value),c='chip '+sCls(e.value)+(myP&&e.person_id==myP?' minec':'')+(sedit&&sedit.id==e.id?' on':'');
