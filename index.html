@@ -426,7 +426,7 @@ function meView(){
   h+='<div class="minis m3"><div class="mini"><small>Mjekësor</small><b>'+Math.max(0,20-hm)+'<span> / 20</span></b></div><div class="mini"><small>Të tjera</small><b>'+sp+'<span> ditë</span></b></div><div class="mini"><small>Punë extra · '+MON[+curM().slice(5)-1]+'</small><b>'+ex+'<span> ditë'+(calcX(U)&&calcX(U).h?' + '+hrs(calcX(U).h)+' orë':'')+(hx>ex?' (+'+(hx-ex)+' në pritje)':'')+'</span></b>'+(calcX(U)&&calcX(U).f?'<div class="mut" style="font-size:12px;margin-top:2px">+ '+calcX(U).f+' '+(calcX(U).f==1?'festë':'festa')+' në punë</div>':'')+'</div></div>';
   h+=mySchedCard();
   h+='<div class="card">'+togH("rep","Raporto pushim ose punë extra")+(openS.rep?menuHtml()+'<div class="row" style="margin-top:12px"><div><label for="from">Prej</label><input type="date" id="from" oninput="calc()"></div><div><label for="to">Deri</label><input type="date" id="to" oninput="calc()"></div><div><label for="days">Ditë</label><input type="number" id="days" min="1" max="20" oninput="calc(1)"></div></div><div id="shbox" style="display:none"><label for="shift">Orari i punës extra</label><input id="shift" list="shl2" placeholder="p.sh. 08-16"><datalist id="shl2">'+["07-15","08-16","09-17","10-18","15-23","16-00","23-07"].map(o=>'<option value="'+o+'">').join("")+'</datalist></div><label for="note">Shënim (opsionale)</label><textarea id="note" rows="2"></textarea><div id="docbox" style="display:none"><div class="warn">'+I.warn+'<span><b>Mbi 3 ditë:</b> ngarkoni dëshminë e mjekut (PDF ose foto).</span></div><label for="file">Dëshmia e mjekut</label><input type="file" id="file" accept="application/pdf,image/*"></div><p class="mut" id="left" style="font-size:13px;margin-top:12px"></p><div id="sickbox" class="sickbox" style="display:none"></div><p class="err" id="err"></p><button class="btn p full" style="margin-top:4px" id="go" onclick="send()">Dërgo</button>':'')+'</div>';
-  h+='<div class="card">'+togH("hist","Historiku",myAbs.length)+(openS.hist?(myAbs.length?myAbs.map(e=>entry(e,false)).join(""):'<p class="mut">Nuk ka pushime të regjistruara.</p>'):'')+'</div>';
+  h+='<div class="card">'+togH("hist","Historiku",myAbs.length+slips.length)+(openS.hist?payHist()+'<h3 class="ovh">Kërkesat</h3>'+(myAbs.length?myAbs.map(e=>entry(e,false)).join(""):'<p class="mut">Nuk ka pushime të regjistruara.</p>'):'')+'</div>';
   h+='<div class="card">'+togH("bal","Gjendja e pushimeve "+Y)+(!openS.bal?'':'<div class="scroll"><table><tr><th>Lloji i pushimit</th><th>Të lejuara</th><th>Të shfrytëzuara</th><th>Në dispozicion</th></tr>'+Object.keys(T).filter(k=>!HIDDEN.includes(k)||held(myAbs,k,session.user.id)>0).map(k=>{const a=T[k][1],u=used(myAbs,k,session.user.id),hh=held(myAbs,k,session.user.id);return '<tr><td class="wrapc">'+esc(T[k][0])+'</td><td>'+(a||"—")+'</td><td>'+u+(hh>u?' <span class="mut">(+'+(hh-u)+' në pritje)</span>':'')+'</td><td><b>'+(a?a-hh:"—")+'</b></td></tr>'}).join("")+'</table></div>')+'</div>';
   return h;
 }
@@ -621,6 +621,17 @@ async function lSave(pid){
     if(nr.error)alert("Ndryshimet u ruajtën, por njoftimi nuk u dërgua: "+nr.error.message);
   }
   lEd=null;aEd=null;lErr="";await loadSched();draw();
+}
+// Staff "Historiku": every confirmed pay slip with its breakdown.
+function payHist(){
+  if(!slips.length)return '<h3 class="ovh" style="margin-top:0">Pagat</h3><p class="mut">Ende nuk ka paga të konfirmuara.</p>';
+  return '<h3 class="ovh" style="margin-top:0">Pagat</h3>'+slips.map(s=>{const x=s.data||{},L=[];
+    L.push(x.monthly!=null?'Paga bazë '+eur(x.base_pay):'Part time · '+x.work_days+' ditë = '+eur(x.base_pay));
+    if(x.extra_days||+x.extra_hours)L.push('Punë extra '+xTxt(x)+' = +'+eur(x.extra_pay)+(xWhy(x)?' ('+xWhy(x)+')':''));
+    if(x.holiday_days)L.push('Festa zyrtare '+x.holiday_days+(x.holiday_list?' ('+x.holiday_list+')':'')+' = +'+eur(x.holiday_pay));
+    if(+x.unpaid_pay)L.push('Mjekësor pa pagesë '+x.unpaid_days+' ditë = −'+eur(x.unpaid_pay));
+    if(+x.adj_amount)L.push('Ndryshim '+(x.adj_amount>0?'+':'−')+eur(Math.abs(x.adj_amount))+(x.adj_note?' ('+x.adj_note+')':''));
+    return '<div class="ovrow"><span><b>'+MON[s.month-1]+' '+s.year+'</b><div class="mut" style="font-size:12px;line-height:1.5">'+L.map(esc).join('<br>')+'</div></span><b>'+eur(s.total)+'</b></div>'}).join("");
 }
 // Staff: only the current month — extra days/hours and holidays worked (starts from 0 each month; earlier months are not shown).
 function slipCard(){
