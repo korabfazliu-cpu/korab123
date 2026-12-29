@@ -241,7 +241,7 @@ const hrs=h=>{h=+h||0;return (Math.round(h*10)/10).toString().replace(".",",")};
 // "4 ditë + 2 orë" from a payroll row
 const xTxt=x=>(x.extra_days||0)+" ditë"+(+x.extra_hours?" + "+hrs(x.extra_hours)+" orë":"");
 // how the extra days were reached (from December 2026)
-const xWhy=x=>x&&x.new_rules?[x.over_days?x.over_days+" ditë mbi normën ("+x.credited_days+" ditë pune/pushim i paguar, norma "+x.norm_days+")":"",x.extra_shift_days?x.extra_shift_days+" ndërrime extra":"",+x.ot_hours?hrs(x.ot_hours)+" orë shtesë"+(x.ot_days?" = "+x.ot_days+" ditë"+(+x.extra_hours?" + "+hrs(x.extra_hours)+" orë":""):""):""].filter(Boolean).join(" · "):"";
+const xWhy=x=>x&&x.new_rules?[x.over_days?x.over_days+" ditë mbi normën ("+x.credited_days+" ditë pune/pushim i paguar, norma "+x.norm_days+")":"",x.extra_shift_days?x.extra_shift_days+(x.extra_shift_days==1?" ndërrim extra":" ndërrime extra"):"",+x.ot_hours?hrs(x.ot_hours)+" orë shtesë"+(x.ot_days?" = "+x.ot_days+" ditë"+(+x.extra_hours?" + "+hrs(x.extra_hours)+" orë":""):""):""].filter(Boolean).join(" · "):"";
 const schX=uid=>{if(!uid)return 0;const p=sched.people.find(x=>x.user_id==uid);return p?new Set(xYear.filter(e=>e.person_id==p.id&&String(e.day).slice(0,4)==Y&&!String(e.value).includes("*")&&/^\s*\d{1,2}(:\d{2})?\s*[-–]\s*\d{1,2}/.test(e.value)).map(e=>e.day)).size:0};
 const calcX=uid=>{const p=uid&&sched.people.find(x=>x.user_id==uid);return p&&xCalc[p.id]};
 // extra work counts per month (starts from 0 each month), from the payroll calculation / pay slip
@@ -622,10 +622,17 @@ async function lSave(pid){
   }
   lEd=null;aEd=null;lErr="";await loadSched();draw();
 }
+// Staff: only the current month — extra days/hours and holidays worked (starts from 0 each month; earlier months are not shown).
 function slipCard(){
-  if(!slips.length)return "";
-  return '<div class="card">'+togH("slip","Pagat e mia",slips.length)+(openS.slip?slips.map(s=>{const x=s.data||{};
-    return '<div class="ovrow"><span><b>'+MON_GEN[s.month-1][0].toUpperCase()+MON_GEN[s.month-1].slice(1)+' '+s.year+'</b><div class="mut" style="font-size:12px">'+(x.monthly!=null?'Paga bazë '+eur(x.base_pay):'Part time · '+x.work_days+' ditë')+(x.extra_days||+x.extra_hours?' · extra '+xTxt(x)+' +'+eur(x.extra_pay):'')+(x.holiday_days?' · festa +'+eur(x.holiday_pay):'')+(+x.unpaid_pay?' · mjekësor pa pagesë −'+eur(x.unpaid_pay):'')+(+x.adj_amount?' · ndryshim '+(x.adj_amount>0?'+':'−')+eur(Math.abs(x.adj_amount)):'')+'</div></span><b>'+eur(s.total)+'</b></div>'}).join(""):'')+'</div>';
+  const ym=curM(),y=+ym.slice(0,4),m=+ym.slice(5,7),s=slips.find(z=>z.year==y&&z.month==m),x=s?s.data||{}:null;
+  const U=session.user.id,c=calcX(U)||{d:0,h:0,f:0};
+  const xd=x?(x.extra_days||0):c.d,xh=x?(+x.extra_hours||0):c.h,fd=x?(x.holiday_days||0):c.f;
+  const mn=MON[m-1];
+  let rows='<div class="ovrow"><span><b>Punë extra</b><div class="mut" style="font-size:12px">'+xd+' ditë'+(xh?' + '+hrs(xh)+' orë':'')+(x&&x.new_rules&&xWhy(x)?' · '+esc(xWhy(x)):'')+'</div></span><b>'+(x?'+'+eur(x.extra_pay):'')+'</b></div>';
+  rows+='<div class="ovrow"><span><b>Festa zyrtare në punë</b><div class="mut" style="font-size:12px">'+(fd?fd+' '+(fd==1?'ditë':'ditë')+(x&&x.holiday_list?' · '+esc(x.holiday_list):''):'Asnjë')+'</div></span><b>'+(x&&fd?'+'+eur(x.holiday_pay):'')+'</b></div>';
+  if(x&&(x.extra_days||+x.extra_hours||x.holiday_days))rows+='<div class="ovrow tot"><span>Gjithsej extra + festa</span><b>+'+eur((+x.extra_pay||0)+(+x.holiday_pay||0))+'</b></div>';
+  if(!x)rows+='<p class="mut" style="font-size:12px;margin:6px 0 0">Shumat dalin pasi administratori ta konfirmojë listën e pagave të '+MON_GEN[m-1]+'it.</p>';
+  return '<div class="card">'+togH("slip","Pagesa extra · "+mn)+(openS.slip?rows:'')+'</div>';
 }
 function notifCard(){
   const un=notes.filter(n=>!n.read_at);if(!un.length)return "";
