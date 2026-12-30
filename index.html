@@ -640,7 +640,7 @@ let xm=null,xmD={};
 async function xmLoad(ym){
   const me2=sched.people.find(p=>p.user_id==session.user.id);if(!me2)return;
   const [y,m]=ym.split("-").map(Number),last=lastDay(ym);
-  try{const [c,e]=await Promise.all([sb.rpc("extra_month",{p_year:y,p_month:m}),sb.from("schedule_entries").select("day,value,dept,absence_id").eq("person_id",me2.id).eq("is_extra",true).gte("day",ym+"-01").lte("day",last).order("day")]);
+  try{const [c,e]=await Promise.all([sb.rpc("extra_month",{p_year:y,p_month:m}),sb.from("schedule_entries").select("day,value,dept,absence_id,pay_month").eq("person_id",me2.id).eq("is_extra",true).or("and(day.gte."+ym+"-01,day.lte."+last+",pay_month.is.null),pay_month.eq."+ym+"-01").order("day")]);
     const r=(c.data||[]).find(z=>z.person_id==me2.id)||{};
     xmD[ym]={d:r.extra_days||0,h:+r.extra_hours||0,f:r.holiday_days||0,list:(e.data||[]).filter(z=>!String(z.value).includes("*"))}}catch(err){xmD[ym]={d:0,h:0,f:0,list:[]}}
 }
@@ -655,7 +655,7 @@ function slipCard(){
   rows+='<div class="ovrow"><span><b>Punë extra</b><div class="mut" style="font-size:12px">'+xd+' ditë'+(xh?' + '+hrs(xh)+' orë':'')+(x&&x.new_rules&&xWhy(x)?' · '+esc(xWhy(x)):'')+(fut?' · deri tani sipas orarit':'')+'</div></span><b>'+(x?'+'+eur(x.extra_pay):'')+'</b></div>';
   rows+='<div class="ovrow"><span><b>Festa zyrtare në punë</b><div class="mut" style="font-size:12px">'+(fd?fd+' ditë'+(x&&x.holiday_list?' · '+esc(x.holiday_list):''):'Asnjë')+'</div></span><b>'+(x&&fd?'+'+eur(x.holiday_pay):'')+'</b></div>';
   if(x&&(x.extra_days||+x.extra_hours||x.holiday_days))rows+='<div class="ovrow tot"><span>Gjithsej extra + festa</span><b>+'+eur((+x.extra_pay||0)+(+x.holiday_pay||0))+'</b></div>';
-  rows+='<h3 class="ovh">Ndërrimet extra në kalendar · '+mn+'</h3>'+(list==null?'<p class="mut" style="font-size:13px">Duke ngarkuar…</p>':list.length?list.map(z=>'<div class="ovrow"><b>'+wd(z.day)+' '+fmt(z.day)+'</b><span><span class="sc '+sCls(z.value)+'" style="display:inline-block;padding:0 10px;width:auto">'+esc(z.value)+'</span></span><span class="mut" style="font-size:12px">'+esc(z.dept)+(z.absence_id?' · nga kërkesa':'')+'</span></div>').join(""):'<p class="mut" style="font-size:13px">Nuk ka ndërrime extra në kalendar për '+MON_GEN[m-1]+'.</p>');
+  rows+='<h3 class="ovh">Ndërrimet extra në kalendar · '+mn+'</h3>'+(list==null?'<p class="mut" style="font-size:13px">Duke ngarkuar…</p>':list.length?list.map(z=>'<div class="ovrow"><b>'+wd(z.day)+' '+fmt(z.day)+'</b><span><span class="sc '+sCls(z.value)+'" style="display:inline-block;padding:0 10px;width:auto">'+esc(z.value)+'</span></span><span class="mut" style="font-size:12px">'+esc(z.dept)+(z.absence_id?' · nga kërkesa':'')+(z.pay_month&&z.day.slice(0,7)!=ym?' · paguhet me '+MON_GEN[+z.pay_month.slice(5,7)-1]:'')+'</span></div>').join(""):'<p class="mut" style="font-size:13px">Nuk ka ndërrime extra në kalendar për '+MON_GEN[m-1]+'.</p>');
   if(!x&&!fut)rows+='<p class="mut" style="font-size:12px;margin:6px 0 0">Shumat dalin pasi administratori ta konfirmojë listën e pagave të '+MON_GEN[m-1]+'it.</p>';
   return '<div class="card">'+togH("slip","Pagesa extra · "+mn)+(openS.slip?rows:'')+'</div>';
 }
